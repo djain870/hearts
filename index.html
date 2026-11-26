@@ -28,8 +28,7 @@ html,body{margin:0;height:100%;overflow:hidden;background:#06281a;font-family:sy
 .card .c i{display:block;font-style:normal;font-size:.85em}
 .card .m{position:absolute;right:calc(var(--cw)*.1);bottom:calc(var(--cw)*.04);font-size:calc(var(--cw)*.55);line-height:1}
 .card.back{background:repeating-linear-gradient(45deg,#1d4fa3 0 6px,#17408a 6px 12px);border:2px solid #fff}
-.trickcard{animation:pop .22s ease-out}
-@keyframes pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+.trickcard{will-change:transform}
 #hand{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);height:calc(var(--ch) + 24px)}
 #hand .card{bottom:0;cursor:pointer;pointer-events:auto}
 #hand .card.sel{transform:translateY(-18px);box-shadow:0 0 0 3px #ffd45c,0 4px 8px rgba(0,0,0,.5)}
@@ -251,6 +250,19 @@ if (typeof document !== 'undefined') {
     return d;
   }
 
+  let fly = null;
+  function startFly(p, card) {
+    let x = window.innerWidth / 2 - cw / 2, y = window.innerHeight - ch;
+    if (p === 0) {
+      const el = Array.from($('hand').children).find(n => n.dataset.k === card.s + '_' + card.r);
+      if (el) { const b = el.getBoundingClientRect(); x = b.left; y = b.top; }
+    } else {
+      const b = $('chip' + p).getBoundingClientRect();
+      x = b.left + b.width / 2 - cw / 2; y = b.top + b.height / 2 - ch / 2;
+    }
+    fly = { p, card, x, y };
+  }
+
   function render() {
     // scores
     const best = Math.min(...scores);
@@ -271,9 +283,15 @@ if (typeof document !== 'undefined') {
     const off = [[0, ch * 0.38], [-cw * 0.85, 0], [0, -ch * 0.38], [cw * 0.85, 0]];
     for (const e of trick) {
       const d = cardEl(e.card, 'trickcard');
-      d.style.left = (cx + off[e.p][0]) + 'px';
-      d.style.top = (cy + off[e.p][1]) + 'px';
+      const fx = cx + off[e.p][0], fy = cy + off[e.p][1];
+      d.style.left = fx + 'px';
+      d.style.top = fy + 'px';
       t.appendChild(d);
+      if (fly && same(fly.card, e.card) && d.animate) {
+        const f = fly; fly = null;
+        d.style.zIndex = 5;
+        d.animate([{transform: 'translate(' + (f.x - fx) + 'px,' + (f.y - fy) + 'px) scale(' + (f.p === 0 ? 1 : .75) + ')'}, {transform: 'translate(0,0) scale(1)'}], {duration: 320, easing: 'cubic-bezier(.2,.7,.3,1)'});
+      }
     }
     // hand
     const hd = $('hand');
@@ -285,6 +303,7 @@ if (typeof document !== 'undefined') {
       const left0 = (w - (cw + step * (n - 1))) / 2;
       hand.forEach((c, i) => {
         const d = cardEl(c);
+        d.dataset.k = c.s + '_' + c.r;
         d.style.left = (left0 + step * i) + 'px';
         d.style.zIndex = i;
         const sel = selected.some(x => same(x, c));
@@ -411,10 +430,11 @@ if (typeof document !== 'undefined') {
         hands[p] = hands[p].filter(c => !same(c, card));
         if (card.s === HEARTS) broken = true;
         if (isQS(card)) qsGone = true;
+        startFly(p, card);
         trick.push({ p, card });
         status = '';
         render();
-        await sleep(p === 0 ? 250 : 150);
+        await sleep(380);
       }
       activeSeat = -1;
       const w = trickWinner(trick);
