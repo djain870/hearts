@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Hearts</title>
+<style>:root{--cw:60px;--ch:84px;--felt:#0f5b3a;--felt2:#0a3f29;}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+html,body{margin:0;height:100%;overflow:hidden;background:#06281a;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;color:#fff}
+#app{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 45%,var(--felt) 0%,var(--felt2) 100%);overflow:hidden}
+#top{position:absolute;left:0;right:0;top:0;padding:calc(env(safe-area-inset-top,0px) + 6px) 8px 4px;display:flex;flex-direction:column;align-items:center;gap:3px;z-index:3}
+#scores{display:flex;gap:6px;flex-wrap:wrap;justify-content:center}
+.pill{background:rgba(0,0,0,.35);border-radius:999px;padding:3px 10px;font-size:clamp(11px,2.6vmin,15px);white-space:nowrap}
+.pill b{font-weight:700;margin-left:4px}
+.pill.lead{outline:2px solid #ffd45c}
+#roundinfo{font-size:clamp(10px,2.3vmin,13px);opacity:.75}
+#table{position:absolute;inset:0}
+.chip{position:absolute;background:rgba(0,0,0,.38);border-radius:12px;padding:5px 10px;font-size:clamp(11px,2.6vmin,15px);text-align:center;transition:box-shadow .2s,background .2s;line-height:1.25}
+.chip small{display:block;opacity:.8;font-size:.85em}
+.chip.active{box-shadow:0 0 0 2px #ffd45c,0 0 14px #ffd45c;background:rgba(60,45,0,.55)}
+#chip2{left:50%;transform:translateX(-50%)}
+#chip1{left:8px}
+#chip3{right:8px}
+#trick{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none}
+.card{position:absolute;width:var(--cw);height:var(--ch);border-radius:calc(var(--cw)*.12);background:#fbfbf7;color:#161616;box-shadow:0 2px 5px rgba(0,0,0,.45);font-weight:700;overflow:hidden;transition:transform .16s ease,opacity .16s ease,filter .16s}
+.card.red{color:#c8102e}
+.card .c{position:absolute;left:calc(var(--cw)*.08);top:calc(var(--cw)*.04);font-size:calc(var(--cw)*.32);line-height:1;text-align:center}
+.card .c i{display:block;font-style:normal;font-size:.85em}
+.card .m{position:absolute;right:calc(var(--cw)*.1);bottom:calc(var(--cw)*.04);font-size:calc(var(--cw)*.55);line-height:1}
+.card.back{background:repeating-linear-gradient(45deg,#1d4fa3 0 6px,#17408a 6px 12px);border:2px solid #fff}
+.trickcard{animation:pop .22s ease-out}
+@keyframes pop{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+#hand{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 8px);height:calc(var(--ch) + 24px)}
+#hand .card{bottom:0;cursor:pointer;pointer-events:auto}
+#hand .card.sel{transform:translateY(-18px);box-shadow:0 0 0 3px #ffd45c,0 4px 8px rgba(0,0,0,.5)}
+#hand .card.dim{filter:brightness(.55)}
+#hand .card.shake{animation:shake .25s}
+@keyframes shake{25%{transform:translateX(-4px)}75%{transform:translateX(4px)}}
+#status{position:absolute;left:0;right:0;text-align:center;font-size:clamp(12px,3vmin,17px);bottom:calc(var(--ch) + 38px + env(safe-area-inset-bottom,0px));padding:0 10px;text-shadow:0 1px 3px #000;z-index:2;pointer-events:none}
+.btn{background:#ffd45c;color:#2a1d00;border:0;border-radius:999px;padding:10px 22px;font-size:clamp(14px,3.2vmin,18px);font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.4);cursor:pointer}
+.btn:disabled{opacity:.45}
+#action{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(var(--ch) + 62px + env(safe-area-inset-bottom,0px));z-index:4}
+.hidden{display:none!important}
+#overlay{position:absolute;inset:0;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;z-index:10;padding:12px}
+#panel{background:#12301f;border:2px solid #ffd45c55;border-radius:18px;padding:18px 20px;max-width:440px;width:100%;max-height:92%;overflow:auto;text-align:center}
+#panel h2{margin:0 0 8px;font-size:clamp(18px,4.5vmin,26px)}
+#panel p{margin:6px 0;opacity:.9;font-size:clamp(13px,3vmin,16px)}
+#panel table{width:100%;border-collapse:collapse;margin:10px 0;font-size:clamp(13px,3vmin,16px)}
+#panel th,#panel td{padding:4px 6px;text-align:center;border-bottom:1px solid #ffffff22}
+#panel td:first-child,#panel th:first-child{text-align:left}
+#panel .btn{margin-top:10px}
+#panel .win{color:#ffd45c;font-weight:700}
+</style>
+<!-- YouTube Playables SDK. Required by Playables; the game also runs without it for local testing. -->
+<script src="https://www.youtube.com/game_api/v1"></script>
+</head>
+<body>
+<div id="app">
+  <div id="top">
+    <div id="scores"></div>
+    <div id="roundinfo"></div>
+  </div>
+  <div id="table">
+    <div class="chip" id="chip2"></div>
+    <div class="chip" id="chip1"></div>
+    <div class="chip" id="chip3"></div>
+    <div id="trick"></div>
+  </div>
+  <div id="status"></div>
+  <div id="hand"></div>
+  <button id="action" class="btn hidden" type="button"></button>
+  <div id="overlay" class="hidden"><div id="panel"></div></div>
+</div>
+<script>'use strict';
+// ===== Game logic (pure functions, no DOM) =====
+// LOGIC_START
+const CLUBS = 0, DIAMONDS = 1, SPADES = 2, HEARTS = 3;
+const SUIT_CH = ['\u2663', '\u2666', '\u2660', '\u2665'];
+const RANK_CH = { 11: 'J', 12: 'Q', 13: 'K', 14: 'A' };
+const rankStr = r => RANK_CH[r] || String(r);
+const isQS = c => c.s === SPADES && c.r === 12;
+const is2C = c => c.s === CLUBS && c.r === 2;
+const points = c => (c.s === HEARTS ? 1 : isQS(c) ? 13 : 0);
+const same = (a, b) => a.s === b.s && a.r === b.r;
+
+function makeDeck() {
+  const d = [];
+  for (let s = 0; s < 4; s++) for (let r = 2; r <= 14; r++) d.push({ s, r });
+  return d;
+}
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function sortHand(h) { h.sort((a, b) => a.s - b.s || a.r - b.r); }
+
+// trick: [{p, card}], first entry led.
+function legalPlays(hand, trick, broken, firstTrick) {
+  if (trick.length === 0) {
+    if (firstTrick) { const c = hand.filter(is2C); return c.length ? c : hand.slice(); }
+    if (!broken) { const nh = hand.filter(c => c.s !== HEARTS); if (nh.length) return nh; }
+    return hand.slice();
+  }
+  const lead = trick[0].card.s;
+  const follow = hand.filter(c => c.s === lead);
+  if (follow.length) return follow;
+  if (firstTrick) { const safe = hand.filter(c => points(c) === 0); if (safe.length) return safe; }
+  return hand.slice();
+}
+
+function trickWinner(trick) {
+  const lead = trick[0].card.s;
+  let best = trick[0];
+  for (const t of trick) if (t.card.s === lead && t.card.r > best.card.r) best = t;
+  return best.p;
+}
+
+function botPass(hand) {
+  const spadesLow = hand.filter(c => c.s === SPADES && c.r < 12).length;
+  const hasQS = hand.some(isQS);
+  const score = c => {
+    if (isQS(c)) return spadesLow >= 3 ? 40 : 100;
+    if (c.s === SPADES && c.r > 12) return hasQS ? 10 : 60;
+    if (c.s === HEARTS) return 20 + c.r;
+    return c.r;
+  };
+  return hand.slice().sort((a, b) => score(b) - score(a)).slice(0, 3);
+}
+
+// returns the card a bot plays
+function botPlay(hand, trick, broken, firstTrick, qsPlayed) {
+  const legal = legalPlays(hand, trick, broken, firstTrick);
+  if (legal.length === 1) return legal[0];
+  const byRank = (a, b) => a.r - b.r;
+  if (trick.length === 0) {
+    // lead low, avoid hearts and risky spades
+    const ok = legal.filter(c => c.s !== HEARTS && !(c.s === SPADES && c.r >= 12 && !qsPlayed));
+    const pool = ok.length ? ok : legal;
+    // prefer suits we hold few cards in and lowest rank
+    return pool.slice().sort((a, b) => a.r - b.r || (hand.filter(x => x.s === a.s).length - hand.filter(x => x.s === b.s).length))[0];
+  }
+  const lead = trick[0].card.s;
+  const follow = legal.filter(c => c.s === lead);
+  if (follow.length) {
+    const winR = Math.max(...trick.filter(t => t.card.s === lead).map(t => t.card.r));
+    const trickPts = trick.reduce((n, t) => n + points(t.card), 0);
+    const last = trick.length === 3;
+    const under = follow.filter(c => c.r < winR).sort(byRank);
+    if (under.length) return under[under.length - 1];
+    // forced to take the trick
+    const nonQS = follow.filter(c => !isQS(c)).sort(byRank);
+    if (last && trickPts === 0 && nonQS.length) return nonQS[nonQS.length - 1];
+    if (nonQS.length) return last ? nonQS[nonQS.length - 1] : nonQS[0] === undefined ? follow[0] : nonQS[nonQS.length - 1];
+    return follow[0];
+  }
+  // void in lead suit: dump
+  const qs = legal.find(isQS);
+  if (qs) return qs;
+  const hearts = legal.filter(c => c.s === HEARTS).sort(byRank);
+  if (hearts.length) return hearts[hearts.length - 1];
+  const bigSp = legal.filter(c => c.s === SPADES && c.r > 12 && !qsPlayed);
+  if (bigSp.length) return bigSp.sort(byRank)[bigSp.length - 1];
+  return legal.slice().sort(byRank)[legal.length - 1];
+}
+
+// taken: [[cards],...] -> {round:[4], moon:bool}
+function scoreRound(taken) {
+  const pts = taken.map(t => t.reduce((n, c) => n + points(c), 0));
+  const moon = pts.findIndex(p => p === 26);
+  if (moon >= 0) return { round: pts.map((_, i) => (i === moon ? 0 : 26)), moon: true, shooter: moon };
+  return { round: pts, moon: false };
+}
+// LOGIC_END
+
+// ===== UI / flow =====
+if (typeof document !== 'undefined') {
+(function () {
+  const NAMES = ['You', 'Ava', 'Ben', 'Cy'];
+  const PASS = ['left', 'right', 'across', 'none'];
+  const $ = id => document.getElementById(id);
+  let hands = [[], [], [], []];
+  let scores = [0, 0, 0, 0];
+  let roundNo = 0;
+  let trick = [];
+  let selected = [];       // human selected cards
+  let mode = 'wait';       // 'pass' | 'play' | 'wait'
+  let legalSet = [];
+  let humanResolve = null;
+  let passResolve = null;
+  let paused = false;
+  let resumeWaiters = [];
+  let activeSeat = -1;
+  let status = '';
+  let cw = 60, ch = 84;
+  let stats = { games: 0, wins: 0 };
+
+  const yt = window.ytgame;
+  function ytCall(fn) { try { fn(); } catch (e) { /* SDK not present */ } }
+
+  // ---- saved stats ----
+  function loadStats() {
+    try {
+      if (yt && yt.game && yt.game.loadData) {
+        return Promise.resolve(yt.game.loadData()).then(s => { if (s) { try { stats = Object.assign(stats, JSON.parse(s)); } catch (e) {} } }).catch(() => {});
+      }
+    } catch (e) {}
+    try { const s = localStorage.getItem('hearts-stats'); if (s) stats = Object.assign(stats, JSON.parse(s)); } catch (e) {}
+    return Promise.resolve();
+  }
+  function saveStats() {
+    const s = JSON.stringify(stats);
+    try { if (yt && yt.game && yt.game.saveData) { yt.game.saveData(s); return; } } catch (e) {}
+    try { localStorage.setItem('hearts-stats', s); } catch (e) {}
+  }
+
+  // ---- pause support ----
+  const waitResume = () => (paused ? new Promise(r => resumeWaiters.push(r)) : Promise.resolve());
+  const sleep = ms => new Promise(r => setTimeout(r, ms)).then(waitResume);
+  function setPaused(p) {
+    paused = p;
+    if (!p) { const w = resumeWaiters; resumeWaiters = []; w.forEach(f => f()); }
+  }
+  ytCall(() => yt.system.onPause(() => setPaused(true)));
+  ytCall(() => yt.system.onResume(() => setPaused(false)));
+  document.addEventListener('visibilitychange', () => setPaused(document.hidden));
+
+  // ---- layout ----
+  function midY(h) { return (56 + 4 + 40 + (h - ch - 54)) / 2; }
+  function layout() {
+    const w = window.innerWidth, h = window.innerHeight;
+    cw = Math.max(34, Math.min(w / 7.2, h * 0.14, 92));
+    ch = cw * 1.4;
+    const r = document.documentElement.style;
+    r.setProperty('--cw', cw + 'px');
+    r.setProperty('--ch', ch + 'px');
+    const topH = 56;
+    $('chip2').style.top = (topH + 4) + 'px';
+    const my = midY(h);
+    $('chip1').style.top = (my - 20) + 'px';
+    $('chip3').style.top = (my - 20) + 'px';
+    render();
+  }
+
+  function cardEl(c, cls) {
+    const d = document.createElement('div');
+    d.className = 'card' + (c.s === HEARTS || c.s === DIAMONDS ? ' red' : '') + (cls ? ' ' + cls : '');
+    d.innerHTML = '<div class="c">' + rankStr(c.r) + '<i>' + SUIT_CH[c.s] + '</i></div><div class="m">' + SUIT_CH[c.s] + '</div>';
+    return d;
+  }
+
+  function render() {
+    // scores
+    const best = Math.min(...scores);
+    $('scores').innerHTML = NAMES.map((n, i) => '<div class="pill' + (scores[i] === best && roundNo > 0 ? ' lead' : '') + '">' + n + '<b>' + scores[i] + '</b></div>').join('');
+    $('roundinfo').textContent = 'Round ' + Math.max(1, roundNo + 1 > 0 ? roundNo + 1 : 1) + ' \u00b7 pass ' + PASS[roundNo % 4] + ' \u00b7 game to 100';
+    // chips
+    for (let i = 1; i < 4; i++) {
+      const el = $('chip' + i);
+      const roundPts = takenPts(i);
+      el.innerHTML = NAMES[i] + '<small>' + hands[i].length + ' cards' + (roundPts ? ' \u00b7 ' + roundPts + ' pts' : '') + '</small>';
+      el.classList.toggle('active', activeSeat === i);
+    }
+    // trick
+    const t = $('trick');
+    t.innerHTML = '';
+    const w = window.innerWidth, h = window.innerHeight;
+    const cx = w / 2 - cw / 2, cy = midY(h) - ch / 2;
+    const off = [[0, ch * 0.38], [-cw * 0.85, 0], [0, -ch * 0.38], [cw * 0.85, 0]];
+    for (const e of trick) {
+      const d = cardEl(e.card, 'trickcard');
+      d.style.left = (cx + off[e.p][0]) + 'px';
+      d.style.top = (cy + off[e.p][1]) + 'px';
+      t.appendChild(d);
+    }
+    // hand
+    const hd = $('hand');
+    hd.innerHTML = '';
+    const hand = hands[0];
+    const n = hand.length;
+    if (n) {
+      const step = Math.min(cw * 0.8, n > 1 ? (w - cw - 16) / (n - 1) : 0);
+      const left0 = (w - (cw + step * (n - 1))) / 2;
+      hand.forEach((c, i) => {
+        const d = cardEl(c);
+        d.style.left = (left0 + step * i) + 'px';
+        d.style.zIndex = i;
+        const sel = selected.some(x => same(x, c));
+        if (sel) d.classList.add('sel');
+        if (mode === 'play' && !legalSet.some(x => same(x, c))) d.classList.add('dim');
+        d.addEventListener('pointerup', ev => { ev.preventDefault(); onCard(c, d); });
+        hd.appendChild(d);
+      });
+    }
+    $('status').textContent = status;
+  }
+
+  const roundTaken = [[], [], [], []];
+  function takenPts(i) { return roundTaken[i].reduce((n, c) => n + points(c), 0); }
+
+  function onCard(c, el) {
+    if (mode === 'pass') {
+      const i = selected.findIndex(x => same(x, c));
+      if (i >= 0) selected.splice(i, 1);
+      else if (selected.length < 3) selected.push(c);
+      updatePassButton();
+      render();
+    } else if (mode === 'play') {
+      if (!legalSet.some(x => same(x, c))) {
+        el.classList.add('shake');
+        const msg = trick.length === 0 && !brokenFlag() ? 'Hearts are not broken yet.' : trick.length ? 'You must follow ' + SUIT_CH[trick[0].card.s] + ' if you can.' : 'You cannot play that card.';
+        status = (firstTrickFlag ? 'First trick: lead 2\u2663, no points on it if you can avoid it.' : msg);
+        render();
+        return;
+      }
+      if (selected.length === 1 && same(selected[0], c)) {
+        selected = [];
+        mode = 'wait';
+        const r = humanResolve; humanResolve = null;
+        r(c);
+      } else {
+        selected = [c];
+        render();
+      }
+    }
+  }
+
+  let broken = false, firstTrickFlag = false, qsGone = false;
+  const brokenFlag = () => broken;
+
+  function updatePassButton() {
+    const b = $('action');
+    b.disabled = selected.length !== 3;
+    b.textContent = 'Pass ' + selected.length + '/3 ' + PASS[roundNo % 4];
+  }
+
+  function showAction(show) { $('action').classList.toggle('hidden', !show); }
+
+  $('action').addEventListener('pointerup', ev => {
+    ev.preventDefault();
+    if (mode === 'pass' && selected.length === 3 && passResolve) {
+      const r = passResolve; passResolve = null; mode = 'wait'; showAction(false); r();
+    }
+  });
+
+  function overlay(html, onBtn) {
+    $('panel').innerHTML = html;
+    $('overlay').classList.remove('hidden');
+    return new Promise(res => {
+      const b = $('panel').querySelector('button');
+      b.addEventListener('pointerup', ev => { ev.preventDefault(); $('overlay').classList.add('hidden'); res(); }, { once: true });
+    });
+  }
+
+  // ---- round flow ----
+  async function playRound() {
+    const deck = shuffle(makeDeck());
+    hands = [0, 1, 2, 3].map(i => deck.slice(i * 13, i * 13 + 13));
+    hands.forEach(sortHand);
+    for (let i = 0; i < 4; i++) roundTaken[i] = [];
+    trick = []; selected = []; broken = false; qsGone = false; activeSeat = -1;
+    const dir = roundNo % 4;
+    status = '';
+    render();
+    if (dir !== 3) {
+      mode = 'pass';
+      status = 'Choose 3 cards to pass ' + PASS[dir];
+      updatePassButton(); showAction(true); render();
+      await new Promise(r => { passResolve = r; });
+      const out = [selected.slice(), botPass(hands[1]), botPass(hands[2]), botPass(hands[3])];
+      const shift = [1, 3, 2][dir];
+      const recvFromHuman = out[0];
+      const incoming = [[], [], [], []];
+      for (let i = 0; i < 4; i++) {
+        hands[i] = hands[i].filter(c => !out[i].some(x => same(x, c)));
+        incoming[(i + shift) % 4] = out[i];
+      }
+      for (let i = 0; i < 4; i++) hands[i].push(...incoming[i]);
+      hands.forEach(sortHand);
+      const got = incoming[0].map(c => rankStr(c.r) + SUIT_CH[c.s]).join(' ');
+      selected = [];
+      status = 'You received ' + got;
+      render();
+      await sleep(1800);
+    }
+    let leader = hands.findIndex(h => h.some(is2C));
+    for (let t = 0; t < 13; t++) {
+      trick = [];
+      firstTrickFlag = t === 0;
+      for (let k = 0; k < 4; k++) {
+        const p = (leader + k) % 4;
+        activeSeat = p;
+        let card;
+        if (p === 0) {
+          legalSet = legalPlays(hands[0], trick, broken, firstTrickFlag);
+          mode = 'play'; selected = [];
+          status = firstTrickFlag ? 'Your lead: 2\u2663 (tap to select, tap again to play)' : trick.length ? 'Your turn. Tap a card, tap again to play.' : 'Your lead. Tap a card, tap again to play.';
+          if (legalSet.length === 1 && trick.length) status = 'Only one legal card. Tap it twice.';
+          render();
+          card = await new Promise(r => { humanResolve = r; });
+          mode = 'wait';
+          // brief grace so the human can see their own card
+        } else {
+          status = NAMES[p] + ' is thinking\u2026';
+          render();
+          await sleep(550 + Math.random() * 350);
+          card = botPlay(hands[p], trick, broken, firstTrickFlag, qsGone);
+        }
+        hands[p] = hands[p].filter(c => !same(c, card));
+        if (card.s === HEARTS) broken = true;
+        if (isQS(card)) qsGone = true;
+        trick.push({ p, card });
+        status = '';
+        render();
+        await sleep(p === 0 ? 250 : 150);
+      }
+      activeSeat = -1;
+      const w = trickWinner(trick);
+      const pts = trick.reduce((n, e) => n + points(e.card), 0);
+      status = NAMES[w] + ' takes the trick' + (pts ? ' (+' + pts + ')' : '');
+      roundTaken[w].push(...trick.map(e => e.card));
+      render();
+      await sleep(1100);
+      trick = [];
+      leader = w;
+      render();
+    }
+    status = '';
+    const res = scoreRound(roundTaken);
+    for (let i = 0; i < 4; i++) scores[i] += res.round[i];
+    roundNo++;
+    render();
+    const rows = NAMES.map((n, i) => '<tr><td>' + n + '</td><td>' + (res.moon ? (res.round[i] ? '+26' : '0') : res.round[i]) + '</td><td>' + scores[i] + '</td></tr>').join('');
+    const done = Math.max(...scores) >= 100;
+    const head = res.moon ? '<h2>' + NAMES[res.shooter] + (res.shooter === 0 ? ' shot' : ' shot') + ' the moon!</h2><p>Everyone else gets 26.</p>' : '<h2>Round over</h2>';
+    await overlay(head + '<table><tr><th></th><th>Round</th><th>Total</th></tr>' + rows + '</table><button class="btn" type="button">' + (done ? 'See result' : 'Next round') + '</button>');
+    return done;
+  }
+
+  async function newGame() {
+    scores = [0, 0, 0, 0]; roundNo = 0;
+    for (;;) {
+      const done = await playRound();
+      if (done) break;
+    }
+    const min = Math.min(...scores);
+    const winners = scores.map((s, i) => (s === min ? i : -1)).filter(i => i >= 0);
+    const youWon = winners.includes(0);
+    stats.games++; if (youWon) stats.wins++;
+    saveStats();
+    ytCall(() => yt.engagement.sendScore({ value: Math.max(0, 200 - scores[0]) }));
+    const title = youWon ? (winners.length > 1 ? 'You tied for the win!' : 'You win!') : NAMES[winners[0]] + ' wins';
+    const rows = NAMES.map((n, i) => '<tr class="' + (winners.includes(i) ? 'win' : '') + '"><td>' + n + '</td><td>' + scores[i] + '</td></tr>').join('');
+    await overlay('<h2>' + title + '</h2><table><tr><th></th><th>Final</th></tr>' + rows + '</table><p>Games won: ' + stats.wins + ' of ' + stats.games + '</p><button class="btn" type="button">Play again</button>');
+    return newGame();
+  }
+
+  async function start() {
+    layout();
+    window.addEventListener('resize', layout);
+    window.addEventListener('orientationchange', () => setTimeout(layout, 100));
+    render();
+    ytCall(() => yt.game.firstFrameReady());
+    await loadStats();
+    await overlay('<h2>\u2665 Hearts \u2660</h2><p>Four players, you and three bots. Avoid hearts (1 point each) and the Queen of Spades (13). Lowest score wins when someone reaches 100.</p><p>Collect all 26 points to shoot the moon.</p><button class="btn" type="button">Deal me in</button>');
+    ytCall(() => yt.game.gameReady());
+    newGame();
+  }
+  start();
+})();
+}
+</script>
+</body>
+</html>
